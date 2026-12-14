@@ -17,7 +17,12 @@ package org.springframework.modulith.runtime.flyway;
 
 import org.flywaydb.core.Flyway;
 import org.springframework.modulith.core.ApplicationModuleIdentifier;
+import org.springframework.modulith.core.ApplicationModules;
 import org.springframework.util.Assert;
+
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * A filter to decide which Flyway migrations to execute.
@@ -49,4 +54,40 @@ public interface MigrationFilter {
 
 		return (identifier, flyway) -> this.shouldMigrate(identifier, flyway) && that.shouldMigrate(identifier, flyway);
 	}
+
+    static MigrationFilter forStrategy(
+            FlywayStrategy strategy,
+            Supplier<ApplicationModules> modules
+    ){
+
+        Assert.notNull(strategy,"FlywayStrategy must not be null!");
+        Assert.notNull(modules,"ApplicationModules supplier must not be null!");
+
+        return switch (strategy){
+           case ALL -> USE_ALL;
+            case TOP_LEVEL -> (identifier, flyway) -> {
+
+                if(SpringModulithFlywayMigrationStrategy.ROOT.equals(identifier)){
+                    return true;
+                }
+                var applicationModule = modules.get();
+
+                return applicationModule
+                      .getModuleByName(identifier.toString())
+                        .map(module -> applicationModule.getParentOf(module).isEmpty())
+                        .orElse(false);
+            };
+
+        };
+    }
+
+    static MigrationFilter excludeModules(
+            Set<ApplicationModuleIdentifier> excludedModules) {
+
+        Assert.notNull(excludedModules, "Excluded modules must not be null!");
+
+        var exclusions = Set.copyOf(excludedModules);
+
+        return (identifier, flyway) -> !exclusions.contains(identifier);
+    }
 }
