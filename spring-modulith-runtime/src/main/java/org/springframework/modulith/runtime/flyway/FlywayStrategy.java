@@ -23,13 +23,13 @@ package org.springframework.modulith.runtime.flyway;
  */
 public enum FlywayStrategy {
 
-    /**
-     * Includes all application modules, including nested ones.
-     */
-    ALL,
+	/**
+	 * Includes all application modules, including nested ones.
+	 */
+	ALL,
 
-    /**
-     * Includes only application modules without a parent.
-     */
-    TOP_LEVEL
+	/**
+	 * Includes only application modules without a parent.
+	 */
+	TOP_LEVEL
 }

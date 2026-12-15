@@ -84,23 +84,20 @@ class SpringModulithRuntimeAutoConfigurationIntegrationTests {
 	@Test // GH-87
 	void bootstrapRegistersRuntimeInstances() {
 
-		runner.withUserConfiguration(SampleApp.class)
-				.run(context -> {
-					assertThat(context).hasSingleBean(ApplicationRuntime.class);
-					assertThat(context).hasSingleBean(ApplicationModulesRuntime.class);
-				});
+		runner.withUserConfiguration(SampleApp.class).run(context -> {
+			assertThat(context).hasSingleBean(ApplicationRuntime.class);
+			assertThat(context).hasSingleBean(ApplicationModulesRuntime.class);
+		});
 	}
 
 	@Test // GH-160
 	void missingArchUnitRuntimeDependencyEscalatesOnContextStartup() {
 
-		runner.withUserConfiguration(SampleApp.class)
-				.withClassLoader(new FilteredClassLoader(ClassFileImporter.class))
+		runner.withUserConfiguration(SampleApp.class).withClassLoader(new FilteredClassLoader(ClassFileImporter.class))
 				.run(context -> {
 					assertThat(context).hasFailed();
-					assertThat(context.getStartupFailure().getCause())
-							.isInstanceOf(BeanInstantiationException.class)
-							.cause().isInstanceOf(MissingRuntimeDependency.class);
+					assertThat(context.getStartupFailure().getCause()).isInstanceOf(BeanInstantiationException.class).cause()
+							.isInstanceOf(MissingRuntimeDependency.class);
 				});
 	}
 
@@ -110,8 +107,7 @@ class SpringModulithRuntimeAutoConfigurationIntegrationTests {
 		var unlisted = new ModuleAType();
 		var listed = new SampleInitializer();
 
-		var runner = this.runner.withUserConfiguration(SampleApp.class)
-				.withBean(ModuleAType.class, () -> unlisted)
+		var runner = this.runner.withUserConfiguration(SampleApp.class).withBean(ModuleAType.class, () -> unlisted)
 				.withBean(SampleInitializer.class, () -> listed);
 
 		runner.run(context -> {
@@ -128,15 +124,14 @@ class SpringModulithRuntimeAutoConfigurationIntegrationTests {
 			tracker.assertBeanNotInitialized(ApplicationModulesRuntime.class);
 		});
 
-		runner.withClassLoader(withoutMetadata)
-				.run(context -> {
+		runner.withClassLoader(withoutMetadata).run(context -> {
 
-					assertThat(context).hasSingleBean(DefaultApplicationModuleInitializerInvoker.class);
+			assertThat(context).hasSingleBean(DefaultApplicationModuleInitializerInvoker.class);
 
-					context.publishEvent(mock(ApplicationStartedEvent.class));
+			context.publishEvent(mock(ApplicationStartedEvent.class));
 
-					tracker.assertBeanInitialized(ApplicationModulesRuntime.class);
-				});
+			tracker.assertBeanInitialized(ApplicationModulesRuntime.class);
+		});
 	}
 
 	@Test // GH-375
@@ -158,20 +153,17 @@ class SpringModulithRuntimeAutoConfigurationIntegrationTests {
 			tracker.assertBeanNotInitialized(ApplicationModulesRuntime.class);
 			assertThat(context).hasSingleBean(ApplicationModuleIdentifiers.class);
 
-			assertThat(context.getBean(ApplicationModuleIdentifiers.class))
-					.extracting(ApplicationModuleIdentifier::toString)
+			assertThat(context.getBean(ApplicationModuleIdentifiers.class)).extracting(ApplicationModuleIdentifier::toString)
 					.containsExactly("a", "b", "c");
 		});
 
-		runner.withUserConfiguration(SampleApp.class)
-				.withClassLoader(withoutMetadata)
-				.run(context -> {
+		runner.withUserConfiguration(SampleApp.class).withClassLoader(withoutMetadata).run(context -> {
 
-					tracker.assertBeanInitialized(ApplicationModulesRuntime.class);
-					assertThat(context).hasSingleBean(ApplicationModuleIdentifiers.class);
+			tracker.assertBeanInitialized(ApplicationModulesRuntime.class);
+			assertThat(context).hasSingleBean(ApplicationModuleIdentifiers.class);
 
-					assertThat(context.getBean(ApplicationModuleIdentifiers.class)).isEmpty();
-				});
+			assertThat(context.getBean(ApplicationModuleIdentifiers.class)).isEmpty();
+		});
 	}
 
 	@Test // GH-1287
@@ -188,8 +180,7 @@ class SpringModulithRuntimeAutoConfigurationIntegrationTests {
 	void registersVerifyingApplicationListenerIfConfigured() {
 
 		runner.withUserConfiguration(SampleApp.class)
-				.withPropertyValues("spring.modulith.runtime.verification-enabled=true")
-				.run(context -> {
+				.withPropertyValues("spring.modulith.runtime.verification-enabled=true").run(context -> {
 					assertThat(context).hasSingleBean(RuntimeApplicationModuleVerifier.class);
 					tracker.assertBeanInitialized(ApplicationModulesBootstrap.class);
 				});
@@ -198,248 +189,187 @@ class SpringModulithRuntimeAutoConfigurationIntegrationTests {
 	@Test // GH-1067
 	void filtersFlywayModulesIfTestExecutionPresent() {
 
-		runner.withBean(ModuleTestExecution.class, ModuleTestExecution.of(SampleTestClass.class))
-				.run(context -> {
+		runner.withBean(ModuleTestExecution.class, ModuleTestExecution.of(SampleTestClass.class)).run(context -> {
 
-					assertThat(context).hasSingleBean(ModuleTestExecution.class);
+			assertThat(context).hasSingleBean(ModuleTestExecution.class);
 
-					var execution = context.getBean(ModuleTestExecution.class);
+			var execution = context.getBean(ModuleTestExecution.class);
 
-					assertThat(execution.getModules())
-							.extracting(ApplicationModule::getIdentifier)
-							.extracting(ApplicationModuleIdentifier::toString)
-							.containsExactly("moduleA", "moduleB");
+			assertThat(execution.getModules()).extracting(ApplicationModule::getIdentifier)
+					.extracting(ApplicationModuleIdentifier::toString).containsExactly("moduleA", "moduleB");
 
-					assertThat(execution.isIncludedInExecution(ApplicationModuleIdentifier.of("moduleA"))).isTrue();
-					assertThat(execution.isIncludedInExecution(ApplicationModuleIdentifier.of("moduleB"))).isFalse();
+			assertThat(execution.isIncludedInExecution(ApplicationModuleIdentifier.of("moduleA"))).isTrue();
+			assertThat(execution.isIncludedInExecution(ApplicationModuleIdentifier.of("moduleB"))).isFalse();
+		});
+	}
+
+	@Test // GH-1545
+	void defaultsToAllFlywayModulesWithoutExclusions() {
+
+		runner.run(context -> {
+
+			var properties = context.getBean(SpringModulithRuntimeProperties.class);
+
+			assertThat(properties.getFlywayStrategy()).isEqualTo(FlywayStrategy.ALL);
+			assertThat(properties.getFlywaySkip()).isEmpty();
+		});
+	}
+
+	@Test // GH-1545
+	void bindsFlywayStrategyAndExcludedModules() {
+
+		runner.withPropertyValues("spring.modulith.runtime.flyway-strategy=top-level",
+				"spring.modulith.runtime.flyway-skip=email,notifications").run(context -> {
+
+					var properties = context.getBean(SpringModulithRuntimeProperties.class);
+
+					assertThat(properties.getFlywayStrategy()).isEqualTo(FlywayStrategy.TOP_LEVEL);
+					assertThat(properties.getFlywaySkip()).containsExactlyInAnyOrder("email", "notifications");
 				});
 	}
 
-    @Test // GH-1545
-    void defaultsToAllFlywayModulesWithoutExclusions() {
+	@Test // GH-1545
+	void registersFlywayMigrationStrategyWhenEnabled() {
 
-        runner.run(context -> {
+		runner.withPropertyValues("spring.modulith.runtime.flyway-enabled=true").run(context -> {
 
-            var properties = context.getBean(SpringModulithRuntimeProperties.class);
+			assertThat(context).hasSingleBean(SpringModulithFlywayMigrationStrategy.class);
 
-            assertThat(properties.getFlywayStrategy()).isEqualTo(FlywayStrategy.ALL);
-            assertThat(properties.getFlywaySkip()).isEmpty();
-        });
-    }
+			tracker.assertBeanNotInitialized(ApplicationModulesRuntime.class);
+		});
+	}
 
-    @Test // GH-1545
-    void bindsFlywayStrategyAndExcludedModules() {
+	@Test // GH-1545
+	void doesNotRegisterFlywayMigrationStrategyByDefault() {
 
-        runner.withPropertyValues(
-                        "spring.modulith.runtime.flyway-strategy=top-level",
-                        "spring.modulith.runtime.flyway-skip=email,notifications")
-                .run(context -> {
+		runner.run(context -> {
 
-                    var properties = context.getBean(SpringModulithRuntimeProperties.class);
+			assertThat(context).doesNotHaveBean(SpringModulithFlywayMigrationStrategy.class);
+		});
+	}
 
-                    assertThat(properties.getFlywayStrategy()).isEqualTo(FlywayStrategy.TOP_LEVEL);
-                    assertThat(properties.getFlywaySkip()).containsExactlyInAnyOrder("email", "notifications");
-                });
-    }
+	@Test // GH-1545
+	void migratesAllModulesByDefault() {
 
-    @Test // GH-1545
-    void registersFlywayMigrationStrategyWhenEnabled() {
+		runner.withPropertyValues("spring.modulith.runtime.flyway-enabled=true").run(context -> {
 
-        runner.withPropertyValues(
-                        "spring.modulith.runtime.flyway-enabled=true")
-                .run(context -> {
+			var strategy = context.getBean(SpringModulithFlywayMigrationStrategy.class);
 
-                    assertThat(context)
-                            .hasSingleBean(SpringModulithFlywayMigrationStrategy.class);
+			var tables = migrateAndGetTables(strategy);
 
-                    tracker.assertBeanNotInitialized(ApplicationModulesRuntime.class);
-                });
-    }
+			assertThat(tables).contains("module_a_marker", "module_b_marker");
+		});
+	}
 
-    @Test // GH-1545
-    void doesNotRegisterFlywayMigrationStrategyByDefault() {
+	@Test // GH-1545
+	void appliesConfiguredFlywayExclusions() {
 
-        runner.run(context -> {
+		runner.withPropertyValues("spring.modulith.runtime.flyway-enabled=true", "spring.modulith.runtime.flyway-skip=b")
+				.run(context -> {
+					var strategy = context.getBean(SpringModulithFlywayMigrationStrategy.class);
 
-            assertThat(context)
-                    .doesNotHaveBean(SpringModulithFlywayMigrationStrategy.class);
-        });
-    }
+					var tables = migrateAndGetTables(strategy);
 
-    @Test // GH-1545
-    void migratesAllModulesByDefault() {
+					assertThat(tables).contains("module_a_marker", "flyway_schema_history_a").doesNotContain("module_b_marker",
+							"flyway_schema_history_b");
+				});
+	}
 
-        runner.withPropertyValues(
-                        "spring.modulith.runtime.flyway-enabled=true")
-                .run(context -> {
+	@Test // GH-1545
+	void migratesOnlyTopLevelModulesWithMetadata() {
 
-                    var strategy = context.getBean(
-                            SpringModulithFlywayMigrationStrategy.class);
+		runner.withPropertyValues("spring.modulith.runtime.flyway-enabled=true",
+				"spring.modulith.runtime.flyway-strategy=top-level").run(context -> {
 
-                    var tables = migrateAndGetTables(strategy);
+					var strategy = context.getBean(SpringModulithFlywayMigrationStrategy.class);
 
-                   assertThat(tables)
-                           .contains("module_a_marker","module_b_marker");
-                });
-    }
+					var tables = migrateAndGetTables(strategy);
 
-    @Test // GH-1545
-    void appliesConfiguredFlywayExclusions() {
+					assertThat(tables).contains("module_a_marker", "flyway_schema_history_a").doesNotContain("module_b_marker",
+							"flyway_schema_history_b");
 
-        runner.withPropertyValues(
-                "spring.modulith.runtime.flyway-enabled=true",
-                "spring.modulith.runtime.flyway-skip=b"
-        ).run(context -> {
-            var strategy = context.getBean(
-                    SpringModulithFlywayMigrationStrategy.class);
+					tracker.assertBeanNotInitialized(ApplicationModulesRuntime.class);
+				});
+	}
 
-            var tables = migrateAndGetTables(strategy);
+	@Test // GH-1545
+	void combinesConfiguredFlywayStrategyAndExclusions() {
 
-            assertThat(tables)
-                    .contains("module_a_marker","flyway_schema_history_a")
-                    .doesNotContain("module_b_marker","flyway_schema_history_b");
-        });
-    }
+		runner
+				.withPropertyValues("spring.modulith.runtime.flyway-enabled=true",
+						"spring.modulith.runtime.flyway-strategy=top-level", "spring.modulith.runtime.flyway-skip=a")
+				.run(context -> {
 
-    @Test // GH-1545
-    void migratesOnlyTopLevelModulesWithMetadata() {
+					var strategy = context.getBean(SpringModulithFlywayMigrationStrategy.class);
 
-        runner.withPropertyValues(
-                        "spring.modulith.runtime.flyway-enabled=true",
-                        "spring.modulith.runtime.flyway-strategy=top-level")
-                .run(context -> {
+					var tables = migrateAndGetTables(strategy);
 
-                    var strategy = context.getBean(
-                            SpringModulithFlywayMigrationStrategy.class);
+					assertThat(tables).contains("module_c_marker", "flyway_schema_history_c").doesNotContain("module_a_marker",
+							"module_b_marker", "flyway_schema_history_a", "flyway_schema_history_b");
 
-                    var tables = migrateAndGetTables(strategy);
+					tracker.assertBeanNotInitialized(ApplicationModulesRuntime.class);
+				});
+	}
 
-                    assertThat(tables)
-                            .contains("module_a_marker","flyway_schema_history_a")
-                            .doesNotContain("module_b_marker","flyway_schema_history_b");
+	@Test // GH-1545
+	void combinesConfiguredExclusionsWithCustomMigrationFilter() {
 
-                    tracker.assertBeanNotInitialized(ApplicationModulesRuntime.class);
-                });
-    }
+		runner.withPropertyValues("spring.modulith.runtime.flyway-enabled=true", "spring.modulith.runtime.flyway-skip=b")
+				.withBean(MigrationFilter.class,
+						() -> (identifier, flyway) -> !identifier.equals(ApplicationModuleIdentifier.of("a")))
+				.run(context -> {
 
-    @Test // GH-1545
-    void combinesConfiguredFlywayStrategyAndExclusions() {
+					var strategy = context.getBean(SpringModulithFlywayMigrationStrategy.class);
 
-        runner.withPropertyValues(
-                        "spring.modulith.runtime.flyway-enabled=true",
-                        "spring.modulith.runtime.flyway-strategy=top-level",
-                        "spring.modulith.runtime.flyway-skip=a")
-                .run(context -> {
+					var tables = migrateAndGetTables(strategy);
 
-                    var strategy = context.getBean(
-                            SpringModulithFlywayMigrationStrategy.class);
+					assertThat(tables).contains("module_c_marker", "flyway_schema_history_c").doesNotContain("module_a_marker",
+							"module_b_marker", "flyway_schema_history_a", "flyway_schema_history_b");
 
-                    var tables = migrateAndGetTables(strategy);
+					tracker.assertBeanNotInitialized(ApplicationModulesRuntime.class);
+				});
+	}
 
-                    assertThat(tables)
-                            .contains(
-                                    "module_c_marker",
-                                    "flyway_schema_history_c")
-                            .doesNotContain(
-                                    "module_a_marker",
-                                    "module_b_marker",
-                                    "flyway_schema_history_a",
-                                    "flyway_schema_history_b");
+	@Test // GH-1545
+	void migratesOnlyTopLevelModulesWithoutMetadata() {
 
-                    tracker.assertBeanNotInitialized(ApplicationModulesRuntime.class);
-                });
-    }
+		runner.withUserConfiguration(FlywayTestApplication.class).withClassLoader(withoutMetadata)
+				.withPropertyValues("spring.modulith.runtime.flyway-enabled=true",
+						"spring.modulith.runtime.flyway-strategy=top-level")
+				.run(context -> {
 
-    @Test // GH-1545
-    void combinesConfiguredExclusionsWithCustomMigrationFilter() {
+					var identifiers = context.getBean(ApplicationModuleIdentifiers.class);
 
-        runner.withPropertyValues(
-                        "spring.modulith.runtime.flyway-enabled=true",
-                        "spring.modulith.runtime.flyway-skip=b")
-                .withBean(MigrationFilter.class,
-                        () -> (identifier, flyway) ->
-                                !identifier.equals(ApplicationModuleIdentifier.of("a")))
-                .run(context -> {
+					assertThat(identifiers).extracting(ApplicationModuleIdentifier::toString).containsExactlyInAnyOrder("a", "b");
 
-                    var strategy = context.getBean(
-                            SpringModulithFlywayMigrationStrategy.class);
+					var strategy = context.getBean(SpringModulithFlywayMigrationStrategy.class);
 
-                    var tables = migrateAndGetTables(strategy);
+					var tables = migrateAndGetTables(strategy);
 
-                    assertThat(tables)
-                            .contains(
-                                    "module_c_marker",
-                                    "flyway_schema_history_c")
-                            .doesNotContain(
-                                    "module_a_marker",
-                                    "module_b_marker",
-                                    "flyway_schema_history_a",
-                                    "flyway_schema_history_b");
+					assertThat(tables).contains("module_a_marker", "flyway_schema_history_a").doesNotContain("module_b_marker",
+							"flyway_schema_history_b");
 
-                    tracker.assertBeanNotInitialized(ApplicationModulesRuntime.class);
-                });
-    }
+					tracker.assertBeanInitialized(ApplicationModulesRuntime.class);
+				});
+	}
 
-    @Test // GH-1545
-    void migratesOnlyTopLevelModulesWithoutMetadata() {
+	private static List<String> migrateAndGetTables(SpringModulithFlywayMigrationStrategy strategy) {
 
-        runner.withUserConfiguration(FlywayTestApplication.class)
-                .withClassLoader(withoutMetadata)
-                .withPropertyValues(
-                        "spring.modulith.runtime.flyway-enabled=true",
-                        "spring.modulith.runtime.flyway-strategy=top-level")
-                .run(context -> {
+		var database = new EmbeddedDatabaseBuilder().generateUniqueName(true).setType(EmbeddedDatabaseType.H2).build();
 
-                    var identifiers = context.getBean(
-                            ApplicationModuleIdentifiers.class);
+		try {
 
-                    assertThat(identifiers)
-                            .extracting(ApplicationModuleIdentifier::toString)
-                            .containsExactlyInAnyOrder("a", "b");
+			var flyway = Flyway.configure().dataSource(database).locations("classpath:db/flyway-strategy").load();
 
-                    var strategy = context.getBean(
-                            SpringModulithFlywayMigrationStrategy.class);
+			strategy.migrate(flyway);
 
-                    var tables = migrateAndGetTables(strategy);
+			return new JdbcTemplate(database).queryForList(
+					"SELECT LOWER(TABLE_NAME) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'PUBLIC'", String.class);
 
-                    assertThat(tables)
-                            .contains(
-                                    "module_a_marker",
-                                    "flyway_schema_history_a")
-                            .doesNotContain(
-                                    "module_b_marker",
-                                    "flyway_schema_history_b");
-
-                    tracker.assertBeanInitialized(ApplicationModulesRuntime.class);
-                });
-    }
-
-
-    private static List<String> migrateAndGetTables(
-            SpringModulithFlywayMigrationStrategy strategy) {
-
-        var database = new EmbeddedDatabaseBuilder()
-                .generateUniqueName(true)
-                .setType(EmbeddedDatabaseType.H2)
-                .build();
-
-        try {
-
-            var flyway = Flyway.configure()
-                    .dataSource(database)
-                    .locations("classpath:db/flyway-strategy")
-                    .load();
-
-            strategy.migrate(flyway);
-
-            return new JdbcTemplate(database).queryForList(
-                    "SELECT LOWER(TABLE_NAME) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'PUBLIC'",
-                    String.class);
-
-        } finally {
-            database.shutdown();
-        }
-    }
+		} finally {
+			database.shutdown();
+		}
+	}
 
 	static class InitializationTracker implements BeanPostProcessor, BeanFactoryAware {
 

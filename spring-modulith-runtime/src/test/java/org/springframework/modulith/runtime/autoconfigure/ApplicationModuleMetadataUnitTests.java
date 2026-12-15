@@ -26,7 +26,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-
 /**
  * Unit tests for {@link ApplicationModuleMetadata}.
  *
@@ -34,108 +33,100 @@ import static org.mockito.Mockito.when;
  */
 public class ApplicationModuleMetadataUnitTests {
 
+	private static ApplicationModuleMetadata fromJson(String json) {
 
-    private static ApplicationModuleMetadata fromJson(String json) {
+		var resource = new ByteArrayResource(json.getBytes(StandardCharsets.UTF_8));
 
-        var resource = new ByteArrayResource(
-                json.getBytes(StandardCharsets.UTF_8));
+		return ApplicationModuleMetadata.of(resource);
+	}
 
-        return ApplicationModuleMetadata.of(resource);
-    }
+	@Test
+	// GH-1545
+	void returnsTopLevelIdentifiers() {
 
+		var metadata = fromJson("""
+				{
+				    "orders": {
+				        "nested": ["payments"]
+				    },
+				    "payments": {
+				        "parent": "orders",
+				        "nested": []
+				    },
+				    "students": {
+				        "nested": []
+				    }
+				}
+				""");
 
-    @Test
-        // GH-1545
-    void returnsTopLevelIdentifiers() {
+		assertThat(metadata.getTopLevelIdentifiers()).containsExactlyInAnyOrder(ApplicationModuleIdentifier.of("orders"),
+				ApplicationModuleIdentifier.of("students"));
+	}
 
-        var metadata = fromJson("""
-                {
-                    "orders": {
-                        "nested": ["payments"]
-                    },
-                    "payments": {
-                        "parent": "orders",
-                        "nested": []
-                    },
-                    "students": {
-                        "nested": []
-                    }
-                }
-                """);
+	@Test
+	// GH-1545
+	void handlesEmptyMetadata() {
 
-        assertThat(metadata.getTopLevelIdentifiers())
-                .containsExactlyInAnyOrder(
-                        ApplicationModuleIdentifier.of("orders"),
-                        ApplicationModuleIdentifier.of("students"));
-    }
+		var metadata = fromJson("{}");
 
-    @Test
-        // GH-1545
-    void handlesEmptyMetadata() {
+		assertThat(metadata.getTopLevelIdentifiers()).isEmpty();
 
-        var metadata = fromJson("{}");
+	}
 
-        assertThat(metadata.getTopLevelIdentifiers())
-                .isEmpty();
+	@Test
+	// GH-1545
+	void returnsEmptyIdentifiersWithoutMetadata() {
 
-    }
+		var resource = mock(Resource.class);
 
-    @Test
-        // GH-1545
-    void returnsEmptyIdentifiersWithoutMetadata() {
+		when(resource.exists()).thenReturn(false);
 
-        var resource = mock(Resource.class);
+		var metadata = ApplicationModuleMetadata.of(resource);
 
-        when(resource.exists()).thenReturn(false);
+		assertThat(metadata.isPresent()).isFalse();
+		assertThat(metadata.getTopLevelIdentifiers()).isEmpty();
+	}
 
-        var metadata = ApplicationModuleMetadata.of(resource);
+	@Test
+	// GH-1545
+	void supportsIdentifiersContainingDots() {
 
-        assertThat(metadata.isPresent()).isFalse();
-        assertThat(metadata.getTopLevelIdentifiers()).isEmpty();
-    }
+		var metadata = fromJson("""
+				{
+				    "orders.service": {
+				        "nested": []
+				    },
+				    "students": {
+				        "nested": ["students.attendance"]
+				    },
+				    "students.attendance": {
+				        "parent": "students",
+				        "nested": []
+				    }
+				}
+				""");
 
-    @Test
-        // GH-1545
-    void supportsIdentifiersContainingDots() {
+		assertThat(metadata.getTopLevelIdentifiers()).containsExactlyInAnyOrder(
+				ApplicationModuleIdentifier.of("orders.service"), ApplicationModuleIdentifier.of("students"));
+	}
 
-        var metadata = fromJson("""
-                {
-                    "orders.service": {
-                        "nested": []
-                    },
-                    "students": {
-                        "nested": ["students.attendance"]
-                    },
-                    "students.attendance": {
-                        "parent": "students",
-                        "nested": []
-                    }
-                }
-                """);
+	@Test
+	// GH-1545
+	void supportsIdentifiersContainingSpecialCharacters() {
 
-        assertThat(metadata.getTopLevelIdentifiers())
-                .containsExactlyInAnyOrder(ApplicationModuleIdentifier.of("orders.service"),
-                        ApplicationModuleIdentifier.of("students"));
-    }
+		var metadata = fromJson("""
+				{
+				    "customer's-orders": {
+				        "nested": []
+				    },
+				    "students": {
+				        "nested": []
+				    }
+				}
+				""");
 
-    @Test
-        // GH-1545
-    void supportsIdentifiersContainingSpecialCharacters() {
-
-        var metadata = fromJson("""
-                {
-                    "customer's-orders": {
-                        "nested": []
-                    },
-                    "students": {
-                        "nested": []
-                    }
-                }
-                """);
-
-        assertThat(metadata.getTopLevelIdentifiers())
-                .containsExactlyInAnyOrder(ApplicationModuleIdentifier.of("customer's-orders"),
-                        ApplicationModuleIdentifier.of("students"));
-    }
+		assertThat(metadata.getTopLevelIdentifiers()).containsExactlyInAnyOrder(
+				ApplicationModuleIdentifier.of("customer's-orders"), ApplicationModuleIdentifier.of("students"));
+	}
 
 }

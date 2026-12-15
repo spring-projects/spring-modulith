@@ -21,6 +21,7 @@ import java.util.function.Supplier;
 import org.flywaydb.core.Flyway;
 import org.springframework.modulith.core.ApplicationModuleIdentifier;
 import org.springframework.util.Assert;
+
 /**
  * A filter to decide which Flyway migrations to execute.
  *
@@ -53,46 +54,42 @@ public interface MigrationFilter {
 		return (identifier, flyway) -> this.shouldMigrate(identifier, flyway) && that.shouldMigrate(identifier, flyway);
 	}
 
-    /**
-     * Creates a {@link MigrationFilter} applying the given {@link FlywayStrategy}.
-     * The top-level module identifiers are obtained lazily when required.
-     * Root migrations remain eligible regardless of the strategy.
-     *
-     * @param strategy must not be {@literal null}.
-     * @param topLevelIdentifiers must not be {@literal null}.
-     * @return will never be {@literal null}.
-     * @since 2.3
-     */
-    static MigrationFilter forStrategy(
-            FlywayStrategy strategy,
-            Supplier<Set<ApplicationModuleIdentifier>> topLevelIdentifiers) {
+	/**
+	 * Creates a {@link MigrationFilter} applying the given {@link FlywayStrategy}. The top-level module identifiers are
+	 * obtained lazily when required. Root migrations remain eligible regardless of the strategy.
+	 *
+	 * @param strategy must not be {@literal null}.
+	 * @param topLevelIdentifiers must not be {@literal null}.
+	 * @return will never be {@literal null}.
+	 * @since 2.3
+	 */
+	static MigrationFilter forStrategy(FlywayStrategy strategy,
+			Supplier<Set<ApplicationModuleIdentifier>> topLevelIdentifiers) {
 
-        Assert.notNull(strategy, "FlywayStrategy must not be null!");
-        Assert.notNull(topLevelIdentifiers, "Top-level identifiers supplier must not be null!");
+		Assert.notNull(strategy, "FlywayStrategy must not be null!");
+		Assert.notNull(topLevelIdentifiers, "Top-level identifiers supplier must not be null!");
 
-        return switch (strategy) {
-            case ALL -> USE_ALL;
-            case TOP_LEVEL -> (identifier, flyway) ->
-                    SpringModulithFlywayMigrationStrategy.ROOT.equals(identifier)
-                            || topLevelIdentifiers.get().contains(identifier);
-        };
-    }
+		return switch (strategy) {
+			case ALL -> USE_ALL;
+			case TOP_LEVEL -> (identifier, flyway) -> SpringModulithFlywayMigrationStrategy.ROOT.equals(identifier)
+					|| topLevelIdentifiers.get().contains(identifier);
+		};
+	}
 
-    /**
-     * Creates a {@link MigrationFilter} excluding the given application module identifiers.
-     * Subsequent modifications to the given set do not affect the filter.
-     *
-     * @param excludedModules must not be {@literal null} or contain {@literal null} elements.
-     * @return will never be {@literal null}.
-     * @since 2.3
-     */
-    static MigrationFilter excludeModules(
-            Set<ApplicationModuleIdentifier> excludedModules) {
+	/**
+	 * Creates a {@link MigrationFilter} excluding the given application module identifiers. Subsequent modifications to
+	 * the given set do not affect the filter.
+	 *
+	 * @param excludedModules must not be {@literal null} or contain {@literal null} elements.
+	 * @return will never be {@literal null}.
+	 * @since 2.3
+	 */
+	static MigrationFilter excludeModules(Set<ApplicationModuleIdentifier> excludedModules) {
 
-        Assert.notNull(excludedModules, "Excluded modules must not be null!");
+		Assert.notNull(excludedModules, "Excluded modules must not be null!");
 
-        var exclusions = Set.copyOf(excludedModules);
+		var exclusions = Set.copyOf(excludedModules);
 
-        return (identifier, flyway) -> !exclusions.contains(identifier);
-    }
+		return (identifier, flyway) -> !exclusions.contains(identifier);
+	}
 }
