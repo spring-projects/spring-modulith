@@ -154,6 +154,8 @@ spring:
         - notifications
 ----
 
+The strategy and module exclusions control the creation of module-specific Flyway configurations.
+They do not change Flyway's recursive scanning of migration locations.
 With this configuration, only top-level application modules are eligible for migration, excluding the modules identified by `email` and `notifications`.
 
 The `top-level` strategy does not exclude root migrations.

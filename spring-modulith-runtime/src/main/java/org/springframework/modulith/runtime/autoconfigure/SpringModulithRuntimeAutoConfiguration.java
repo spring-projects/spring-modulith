@@ -138,8 +138,7 @@ class SpringModulithRuntimeAutoConfiguration {
 	static ApplicationModuleInitializerInvoker applicationModuleInitializerInvoker(ApplicationModuleMetadata metadata,
 			ObjectProvider<ApplicationModulesRuntime> runtime) {
 
-		return metadata.isPresent()
-				? new PrecomputedApplicationModuleInitializerInvoker(metadata)
+		return metadata.isPresent() ? new PrecomputedApplicationModuleInitializerInvoker(metadata)
 				: new DefaultApplicationModuleInitializerInvoker(runtime.getObject().get());
 	}
 
@@ -148,27 +147,22 @@ class SpringModulithRuntimeAutoConfiguration {
 	ApplicationModuleIdentifiers applicationModuleIdentifiers(ApplicationModuleMetadata metadata,
 			ObjectProvider<ApplicationModulesRuntime> runtime) {
 
-		return metadata.isPresent()
-				? ApplicationModuleIdentifiers.of(metadata.getIdentifiers())
+		return metadata.isPresent() ? ApplicationModuleIdentifiers.of(metadata.getIdentifiers())
 				: ApplicationModuleIdentifiers.of(runtime.getObject().get());
 	}
 
-    private static Set<ApplicationModuleIdentifier> getTopLevelIdentifiers(
-            ApplicationModuleMetadata metadata,
-            ObjectProvider<ApplicationModulesRuntime> runtime) {
+	private static Set<ApplicationModuleIdentifier> getTopLevelIdentifiers(ApplicationModuleMetadata metadata,
+			ObjectProvider<ApplicationModulesRuntime> runtime) {
 
-        if (metadata.isPresent()) {
-            return Set.copyOf(metadata.getTopLevelIdentifiers());
-        }
+		if (metadata.isPresent()) {
+			return Set.copyOf(metadata.getTopLevelIdentifiers());
+		}
 
-        var modules = runtime.getObject().get();
+		var modules = runtime.getObject().get();
 
-        return modules
-                .stream()
-                .filter(module -> modules.getParentOf(module).isEmpty())
-                .map(ApplicationModule::getIdentifier)
-                .collect(Collectors.toUnmodifiableSet());
-    }
+		return modules.stream().filter(module -> modules.getParentOf(module).isEmpty())
+				.map(ApplicationModule::getIdentifier).collect(Collectors.toUnmodifiableSet());
+	}
 
 	static class ApplicationModulesBootstrap {
 
@@ -189,8 +183,7 @@ class SpringModulithRuntimeAutoConfiguration {
 
 			Supplier<ApplicationModules> supplier = () -> initializeApplicationModules(applicationMainClass);
 
-			this.modules = executor == null
-					? withFallbackExecutor(supplier)
+			this.modules = executor == null ? withFallbackExecutor(supplier)
 					: CompletableFuture.supplyAsync(supplier, executor);
 
 		}
@@ -215,8 +208,7 @@ class SpringModulithRuntimeAutoConfiguration {
 				fallback.setVirtualThreads(true);
 			}
 
-			return fallback.submitCompletable(supplier::get)
-					.whenComplete((m, t) -> fallback.close());
+			return fallback.submitCompletable(supplier::get).whenComplete((m, t) -> fallback.close());
 		}
 
 		static ApplicationModules initializeApplicationModules(Class<?> applicationMainClass) {
@@ -249,22 +241,15 @@ class SpringModulithRuntimeAutoConfiguration {
 		@ConditionalOnProperty(name = "spring.modulith.runtime.flyway-enabled", havingValue = "true")
 		SpringModulithFlywayMigrationStrategy springModulithFlywayMigrationStrategy(
 				ApplicationModuleIdentifiers identifiers, BeanFactory factory, ResourcePatternResolver resolver,
-				ObjectProvider<MigrationFilter> filters,
-                ApplicationModuleMetadata metadata,
-                ObjectProvider<ApplicationModulesRuntime> runtime,
-                SpringModulithRuntimeProperties properties) {
+				ObjectProvider<MigrationFilter> filters, ApplicationModuleMetadata metadata,
+				ObjectProvider<ApplicationModulesRuntime> runtime, SpringModulithRuntimeProperties properties) {
 
-            var topLevelIdentifiers = SingletonSupplier.of(() -> getTopLevelIdentifiers(metadata,runtime));
-            var excludedModules = properties
-                    .getFlywaySkip()
-                    .stream()
-                    .map(ApplicationModuleIdentifier::of)
-                    .collect(Collectors.toUnmodifiableSet());
-            var defaultFilter = new ActiveModules(factory)
-                    .and(MigrationFilter.excludeModules(excludedModules))
-                    .and(MigrationFilter.forStrategy(
-                            properties.getFlywayStrategy(), topLevelIdentifiers))
-                    .and(new HasMigrationFiles(resolver));
+			var topLevelIdentifiers = SingletonSupplier.of(() -> getTopLevelIdentifiers(metadata, runtime));
+			var excludedModules = properties.getFlywaySkip().stream().map(ApplicationModuleIdentifier::of)
+					.collect(Collectors.toUnmodifiableSet());
+			var defaultFilter = new ActiveModules(factory).and(MigrationFilter.excludeModules(excludedModules))
+					.and(MigrationFilter.forStrategy(properties.getFlywayStrategy(), topLevelIdentifiers))
+					.and(new HasMigrationFiles(resolver));
 
 			var filter = filters.stream().reduce(defaultFilter, MigrationFilter::and);
 

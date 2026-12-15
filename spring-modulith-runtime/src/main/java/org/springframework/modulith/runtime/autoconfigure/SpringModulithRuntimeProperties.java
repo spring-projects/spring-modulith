@@ -42,8 +42,15 @@ class SpringModulithRuntimeProperties {
 	 */
 	private final boolean flywayEnabled;
 
+    /**
+     * The strategy to use for module-specific Flyway migrations.
+     * Defaults to {@literal ALL}.
+     */
     private final FlywayStrategy flywayStrategy;
 
+    /**
+     * The identifiers of application modules to exclude from Flyway migrations.
+     */
     private final Set<String> flywaySkip;
 
 	@ConstructorBinding
@@ -68,17 +75,11 @@ class SpringModulithRuntimeProperties {
 		return flywayEnabled;
 	}
 
-    /**
-     * The strategy to use for module-specific Flyway migrations.
-     * Defaults to {@literal ALL}.
-     */
+
     public FlywayStrategy getFlywayStrategy() {
         return flywayStrategy;
     }
 
-    /**
-     * The identifiers of application modules to exclude from Flyway migrations.
-     */
     public Set<String> getFlywaySkip() {
         return flywaySkip;
     }

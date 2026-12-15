@@ -61,6 +61,7 @@ public interface MigrationFilter {
      * @param strategy must not be {@literal null}.
      * @param topLevelIdentifiers must not be {@literal null}.
      * @return will never be {@literal null}.
+     * @since 2.3
      */
     static MigrationFilter forStrategy(
             FlywayStrategy strategy,
@@ -83,6 +84,7 @@ public interface MigrationFilter {
      *
      * @param excludedModules must not be {@literal null} or contain {@literal null} elements.
      * @return will never be {@literal null}.
+     * @since 2.3
      */
     static MigrationFilter excludeModules(
             Set<ApplicationModuleIdentifier> excludedModules) {

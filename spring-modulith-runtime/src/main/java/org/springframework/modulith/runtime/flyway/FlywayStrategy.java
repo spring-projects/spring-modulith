@@ -19,6 +19,7 @@ package org.springframework.modulith.runtime.flyway;
  * Defines which application modules are eligible for module-specific Flyway migrations.
  *
  * @author Cosmin Anghel
+ * @since 2.3
  */
 public enum FlywayStrategy {
 
