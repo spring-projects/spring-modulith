@@ -18,6 +18,9 @@ package org.springframework.modulith.runtime.autoconfigure;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.modulith.runtime.flyway.FlywayStrategy;
+
+import java.util.Set;
 
 /**
  * Configuration properties for Spring modulith's runtime support.
@@ -39,13 +42,22 @@ class SpringModulithRuntimeProperties {
 	 */
 	private final boolean flywayEnabled;
 
+    private final FlywayStrategy flywayStrategy;
+
+    private final Set<String> flywaySkip;
+
 	@ConstructorBinding
 	SpringModulithRuntimeProperties(
 			@DefaultValue("false") boolean verificationEnabled,
-			@DefaultValue("false") boolean flywayEnabled) {
+			@DefaultValue("false") boolean flywayEnabled,
+            @DefaultValue("ALL") FlywayStrategy flywayStrategy,
+            @DefaultValue Set<String> flywaySkip
+            ) {
 
 		this.verificationEnabled = verificationEnabled;
 		this.flywayEnabled = flywayEnabled;
+        this.flywayStrategy = flywayStrategy;
+        this.flywaySkip = Set.copyOf(flywaySkip);
 	}
 
 	public boolean isVerificationEnabled() {
@@ -55,4 +67,19 @@ class SpringModulithRuntimeProperties {
 	public boolean isFlywayEnabled() {
 		return flywayEnabled;
 	}
+
+    /**
+     * The strategy to use for module-specific Flyway migrations.
+     * Defaults to {@literal ALL}.
+     */
+    public FlywayStrategy getFlywayStrategy() {
+        return flywayStrategy;
+    }
+
+    /**
+     * The identifiers of application modules to exclude from Flyway migrations.
+     */
+    public Set<String> getFlywaySkip() {
+        return flywaySkip;
+    }
 }

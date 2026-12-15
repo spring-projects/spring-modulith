@@ -15,9 +15,11 @@
  */
 package org.springframework.modulith.runtime.autoconfigure;
 
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import org.flywaydb.core.Flyway;
 import org.jspecify.annotations.Nullable;
@@ -52,11 +54,7 @@ import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.core.io.support.SpringFactoriesLoader;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.springframework.modulith.ApplicationModuleInitializer;
-import org.springframework.modulith.core.ApplicationModule;
-import org.springframework.modulith.core.ApplicationModuleIdentifiers;
-import org.springframework.modulith.core.ApplicationModules;
-import org.springframework.modulith.core.ApplicationModulesFactory;
-import org.springframework.modulith.core.VerificationOptions;
+import org.springframework.modulith.core.*;
 import org.springframework.modulith.core.util.ApplicationModulesExporter;
 import org.springframework.modulith.runtime.ApplicationModulesRuntime;
 import org.springframework.modulith.runtime.ApplicationRuntime;
@@ -64,6 +62,7 @@ import org.springframework.modulith.runtime.flyway.ActiveModules;
 import org.springframework.modulith.runtime.flyway.HasMigrationFiles;
 import org.springframework.modulith.runtime.flyway.MigrationFilter;
 import org.springframework.modulith.runtime.flyway.SpringModulithFlywayMigrationStrategy;
+import org.springframework.util.function.SingletonSupplier;
 
 /**
  * Auto-configuration to register an {@link ApplicationRuntime}, a {@link ApplicationModulesRuntime} and an
@@ -154,6 +153,23 @@ class SpringModulithRuntimeAutoConfiguration {
 				: ApplicationModuleIdentifiers.of(runtime.getObject().get());
 	}
 
+    private static Set<ApplicationModuleIdentifier> getTopLevelIdentifiers(
+            ApplicationModuleMetadata metadata,
+            ObjectProvider<ApplicationModulesRuntime> runtime) {
+
+        if (metadata.isPresent()) {
+            return Set.copyOf(metadata.getTopLevelIdentifiers());
+        }
+
+        var modules = runtime.getObject().get();
+
+        return modules
+                .stream()
+                .filter(module -> modules.getParentOf(module).isEmpty())
+                .map(ApplicationModule::getIdentifier)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
 	static class ApplicationModulesBootstrap {
 
 		private static final Logger LOGGER = LoggerFactory.getLogger(ApplicationModulesBootstrap.class);
@@ -233,9 +249,21 @@ class SpringModulithRuntimeAutoConfiguration {
 		@ConditionalOnProperty(name = "spring.modulith.runtime.flyway-enabled", havingValue = "true")
 		SpringModulithFlywayMigrationStrategy springModulithFlywayMigrationStrategy(
 				ApplicationModuleIdentifiers identifiers, BeanFactory factory, ResourcePatternResolver resolver,
-				ObjectProvider<MigrationFilter> filters) {
+				ObjectProvider<MigrationFilter> filters,
+                ApplicationModuleMetadata metadata,
+                ObjectProvider<ApplicationModulesRuntime> runtime,
+                SpringModulithRuntimeProperties properties) {
 
-			var defaultFilter = new ActiveModules(factory).and(new HasMigrationFiles(resolver));
+            var topLevelIdentifiers = SingletonSupplier.of(() -> getTopLevelIdentifiers(metadata,runtime));
+            var excludedModules = properties
+                    .getFlywaySkip()
+                    .stream()
+                    .map(ApplicationModuleIdentifier::of)
+                    .collect(Collectors.toUnmodifiableSet());
+			var defaultFilter = new ActiveModules(factory).and(new HasMigrationFiles(resolver))
+                    .and(MigrationFilter.excludeModules(excludedModules))
+                    .and(MigrationFilter.forStrategy(properties.getFlywayStrategy(),topLevelIdentifiers));
+
 			var filter = filters.stream().reduce(defaultFilter, MigrationFilter::and);
 
 			return new SpringModulithFlywayMigrationStrategy(identifiers, filter);

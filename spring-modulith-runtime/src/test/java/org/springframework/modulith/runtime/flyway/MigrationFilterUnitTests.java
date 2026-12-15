@@ -1,4 +1,4 @@
-package org.springframework.modulith.runtime.flyway;/*
+/*
  * Copyright 2026 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -13,25 +13,21 @@ package org.springframework.modulith.runtime.flyway;/*
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+package org.springframework.modulith.runtime.flyway;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.modulith.core.ApplicationModule;
 import org.springframework.modulith.core.ApplicationModuleIdentifier;
-import org.springframework.modulith.core.ApplicationModules;
 
 import java.util.HashSet;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 
@@ -46,16 +42,16 @@ class MigrationFilterUnitTests {
     @Mock
     Flyway flyway;
     @Mock
-    Supplier<ApplicationModules> modules;
+    Supplier<Set<ApplicationModuleIdentifier>> topLevelIdentifiers;
 
     @Test
     void rejectsNullStrategy() {
 
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> MigrationFilter.forStrategy(null, modules))
+                .isThrownBy(() -> MigrationFilter.forStrategy(null, topLevelIdentifiers))
                 .withMessage("FlywayStrategy must not be null!");
 
-        verifyNoInteractions(modules);
+        verifyNoInteractions(topLevelIdentifiers);
     }
 
     @Test
@@ -63,13 +59,13 @@ class MigrationFilterUnitTests {
 
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> MigrationFilter.forStrategy(FlywayStrategy.ALL, null))
-                .withMessage("ApplicationModules supplier must not be null!");
+                .withMessage("Top-level identifiers supplier must not be null!");
     }
 
     @Test
     void allStrategyDoesNotAccessModules() {
 
-        var filter = MigrationFilter.forStrategy(FlywayStrategy.ALL, modules);
+        var filter = MigrationFilter.forStrategy(FlywayStrategy.ALL, topLevelIdentifiers);
 
         assertThat(filter).isSameAs(MigrationFilter.USE_ALL);
 
@@ -77,92 +73,67 @@ class MigrationFilterUnitTests {
                 ApplicationModuleIdentifier.of("order"), flyway
         )).isTrue();
 
-        verifyNoInteractions(modules);
+        verifyNoInteractions(topLevelIdentifiers);
     }
 
     @Test
     void topLevelStrategyIncludesRoot() {
 
-        var filter = MigrationFilter.forStrategy(FlywayStrategy.TOP_LEVEL, modules);
+        var filter = MigrationFilter.forStrategy(FlywayStrategy.TOP_LEVEL, topLevelIdentifiers);
 
         assertThat(filter.shouldMigrate(
                 SpringModulithFlywayMigrationStrategy.ROOT,flyway
         )).isTrue();
 
-        verifyNoInteractions(modules);
+        verifyNoInteractions(topLevelIdentifiers);
     }
 
     @Test
     void topLevelStrategyIncludesModuleWithoutParent() {
-        var filter = MigrationFilter.forStrategy(FlywayStrategy.TOP_LEVEL,modules);
-        var applicationModules = mock(ApplicationModules.class);
-        var module = mock(ApplicationModule.class);
-
-        when(modules.get()).thenReturn(applicationModules);
-        when(applicationModules.getModuleByName("orders"))
-                .thenReturn(Optional.of(module));
-
-        when(applicationModules.getParentOf(module))
-                .thenReturn(Optional.empty());
-
+        var orders = ApplicationModuleIdentifier.of("orders");
+        var filter = MigrationFilter.forStrategy(FlywayStrategy.TOP_LEVEL,topLevelIdentifiers);
+        when(topLevelIdentifiers.get())
+                .thenReturn(Set.of(orders));
         assertThat(filter.shouldMigrate(
-                ApplicationModuleIdentifier.of("orders"),flyway
+                orders,flyway
         )).isTrue();
 
-        verify(modules,times(1))
+        verify(topLevelIdentifiers,times(1))
                 .get();
     }
 
 
     @Test
     void topLevelStrategyExcludesNestedModule(){
-        var filter = MigrationFilter.forStrategy(FlywayStrategy.TOP_LEVEL,modules);
-        var applicationModules = mock(ApplicationModules.class);
-        var module = mock(ApplicationModule.class);
-        var parentModule = mock(ApplicationModule.class);
-
-        when(modules.get())
-                .thenReturn(applicationModules);
-
-        when(applicationModules.getModuleByName("orders"))
-                .thenReturn(Optional.of(module));
-
-        when(applicationModules.getParentOf(module))
-                .thenReturn(Optional.of(parentModule));
-
-
+        var orders = ApplicationModuleIdentifier.of("orders");
+        var payments = ApplicationModuleIdentifier.of("orders.payments");
+        var filter = MigrationFilter.forStrategy(FlywayStrategy.TOP_LEVEL,topLevelIdentifiers);
+        when(topLevelIdentifiers.get()).thenReturn(Set.of(orders));
         assertThat(filter.shouldMigrate(
-                ApplicationModuleIdentifier.of("orders"),flyway
+                payments,flyway
         )).isFalse();
 
-        verify(modules,times(1)).get();
+        verify(topLevelIdentifiers,times(1)).get();
     }
 
     @Test
     void topLevelStrategyExcludesUnknownModule() {
-
-        var filter = MigrationFilter.forStrategy(FlywayStrategy.TOP_LEVEL, modules);
-        var applicationModules = mock(ApplicationModules.class);
-
-        when(modules.get())
-                .thenReturn(applicationModules);
-
-        when(applicationModules.getModuleByName("orders"))
-                .thenReturn(Optional.empty());
-
+        var orders = ApplicationModuleIdentifier.of("orders");
+        var unknown = ApplicationModuleIdentifier.of("unknown");
+        var filter = MigrationFilter.forStrategy(FlywayStrategy.TOP_LEVEL, topLevelIdentifiers);
+        when(topLevelIdentifiers.get()).thenReturn(Set.of(orders));
         assertThat(filter.shouldMigrate(
-                ApplicationModuleIdentifier.of("orders"),flyway
+                unknown,flyway
         )).isFalse();
 
-        verify(applicationModules, never()).getParentOf(any());
-        verify(modules,times(1)).get();
+        verify(topLevelIdentifiers,times(1)).get();
     }
 
     @Test
     void rejectsNullExcludedModules(){
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> MigrationFilter.excludeModules(null)
-                ).withMessage("Excluded modules must not be null!");;
+                ).withMessage("Excluded modules must not be null!");
     }
 
     @Test

@@ -23,6 +23,7 @@ import lombok.ToString;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.assertj.core.api.InstanceOfAssertFactories;
@@ -43,6 +44,7 @@ import org.springframework.modulith.runtime.flyway.SpringModulithFlywayMigration
  *
  * @author Oliver Drotbohm
  * @author Martin Ahrer
+ * @author Anghel Cosmin
  */
 class SpringModulithFlywayCustomizerUnitTests {
 
@@ -99,6 +101,95 @@ class SpringModulithFlywayCustomizerUnitTests {
 							.containsExactly("classpath:db/migration/present");
 				});
 	}
+
+    @Test // GH-1545
+    void onlyAugmentsTopLevelModules() {
+
+        var orders = ApplicationModuleIdentifier.of("orders");
+        var payments = ApplicationModuleIdentifier.of("orders.payments");
+        var students = ApplicationModuleIdentifier.of("students");
+
+        var identifiers = ApplicationModuleIdentifiers.of(
+                List.of(orders, payments, students));
+
+        var filter = MigrationFilter.forStrategy(
+                FlywayStrategy.TOP_LEVEL,
+                () -> Set.of(orders, students));
+
+        var result = new SpringModulithFlywayCustomizer(
+                Flyway.configure().load(), filter)
+                .augment(identifiers)
+                .toList();
+
+        assertThat(result)
+                .hasSize(3)
+                .flatExtracting(it -> List.of(it.getConfiguration().getLocations()))
+                .extracting(Location::toString)
+                .containsExactlyInAnyOrder(
+                        "classpath:db/migration/__root",
+                        "classpath:db/migration/orders",
+                        "classpath:db/migration/students");
+    }
+
+    @Test // GH-1545
+    void excludesConfiguredModulesFromMigrations() {
+
+        var orders = ApplicationModuleIdentifier.of("orders");
+        var students = ApplicationModuleIdentifier.of("students");
+        var email = ApplicationModuleIdentifier.of("email");
+
+        var identifiers = ApplicationModuleIdentifiers.of(
+                List.of(orders, students, email));
+
+        var filter = MigrationFilter.excludeModules(Set.of(email));
+
+        var result = new SpringModulithFlywayCustomizer(
+                Flyway.configure().load(), filter)
+                .augment(identifiers)
+                .toList();
+
+        assertThat(result)
+                .hasSize(3)
+                .flatExtracting(it -> List.of(it.getConfiguration().getLocations()))
+                .extracting(Location::toString)
+                .containsExactlyInAnyOrder(
+                        "classpath:db/migration/__root",
+                        "classpath:db/migration/orders",
+                        "classpath:db/migration/students"
+                );
+    }
+
+    @Test // GH-1545
+    void combinesTopLevelStrategyWithModuleExclusions() {
+
+        var orders = ApplicationModuleIdentifier.of("orders");
+        var payments = ApplicationModuleIdentifier.of("orders.payments");
+        var students = ApplicationModuleIdentifier.of("students");
+        var email = ApplicationModuleIdentifier.of("email");
+
+        var identifiers = ApplicationModuleIdentifiers.of(
+                List.of(orders, payments, students, email));
+
+        var filter = MigrationFilter.forStrategy(
+                FlywayStrategy.TOP_LEVEL,
+                () -> Set.of(orders,students,email)
+        ).and(MigrationFilter.excludeModules(Set.of(email)));
+
+        var result = new SpringModulithFlywayCustomizer(
+                Flyway.configure().load(), filter)
+                .augment(identifiers)
+                .toList();
+
+        assertThat(result)
+                .hasSize(3)
+                .flatExtracting(it -> List.of(it.getConfiguration().getLocations()))
+                .extracting(Location::toString)
+                .containsExactlyInAnyOrder(
+                        "classpath:db/migration/__root",
+                        "classpath:db/migration/orders",
+                        "classpath:db/migration/students"
+                );
+    }
 
 	@Builder
 	@ToString
