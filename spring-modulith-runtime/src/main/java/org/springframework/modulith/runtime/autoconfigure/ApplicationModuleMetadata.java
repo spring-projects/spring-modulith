@@ -21,7 +21,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,128 +41,120 @@ import com.jayway.jsonpath.JsonPath;
  */
 class ApplicationModuleMetadata {
 
-    private static final ApplicationModuleMetadata NONE = new ApplicationModuleMetadata();
+	private static final ApplicationModuleMetadata NONE = new ApplicationModuleMetadata();
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(ApplicationModuleMetadata.class);
+	private static final Logger LOGGER = LoggerFactory.getLogger(ApplicationModuleMetadata.class);
 
-    /**
-     * Creates a new {@link ApplicationModuleMetadata} for the given {@link Resource}.
-     *
-     * @param resource must not be {@literal null}.
-     * @return will never be {@literal null}.
-     */
-    public static ApplicationModuleMetadata of(Resource resource) {
+	/**
+	 * Creates a new {@link ApplicationModuleMetadata} for the given {@link Resource}.
+	 *
+	 * @param resource must not be {@literal null}.
+	 * @return will never be {@literal null}.
+	 */
+	public static ApplicationModuleMetadata of(Resource resource) {
 
-        Assert.notNull(resource, "Resource must not be null!");
+		Assert.notNull(resource, "Resource must not be null!");
 
-        if (!resource.exists()) {
-            LOGGER.debug("Did not find application module metadata in {}.", resource.getDescription());
-            return NONE;
-        }
+		if (!resource.exists()) {
+			LOGGER.debug("Did not find application module metadata in {}.", resource.getDescription());
+			return NONE;
+		}
 
-        return new ResourceBasedApplicationModuleMetadata(resource);
-    }
+		return new ResourceBasedApplicationModuleMetadata(resource);
+	}
 
-    /**
-     * Returns whether the metadata is present at all.
-     */
-    public boolean isPresent() {
-        return false;
-    }
+	/**
+	 * Returns whether the metadata is present at all.
+	 */
+	public boolean isPresent() {
+		return false;
+	}
 
-    /**
-     * Returns all {@link ApplicationModuleIdentifier}s.
-     *
-     * @return will never be {@literal null}.
-     */
-    public List<ApplicationModuleIdentifier> getIdentifiers() {
-        return Collections.emptyList();
-    }
+	/**
+	 * Returns all {@link ApplicationModuleIdentifier}s.
+	 *
+	 * @return will never be {@literal null}.
+	 */
+	public List<ApplicationModuleIdentifier> getIdentifiers() {
+		return Collections.emptyList();
+	}
 
-    /**
-     * Returns the {@link ApplicationModuleIdentifier}s of all top-level
-     * application modules, i.e. modules without a parent.
-     *
-     * @return will never be {@literal null}.
-     */
-    public List<ApplicationModuleIdentifier> getTopLevelIdentifiers() {
-        return Collections.emptyList();
-    }
+	/**
+	 * Returns the {@link ApplicationModuleIdentifier}s of all top-level application modules, i.e. modules without a
+	 * parent.
+	 *
+	 * @return will never be {@literal null}.
+	 */
+	public List<ApplicationModuleIdentifier> getTopLevelIdentifiers() {
+		return Collections.emptyList();
+	}
 
-    /**
-     * Returns the names of the types registered as {@link org.springframework.modulith.ApplicationModuleInitializer}.
-     *
-     * @return will never be {@literal null}.
-     */
-    public List<String> getInitializerTypeNames() {
-        return Collections.emptyList();
-    }
+	/**
+	 * Returns the names of the types registered as {@link org.springframework.modulith.ApplicationModuleInitializer}.
+	 *
+	 * @return will never be {@literal null}.
+	 */
+	public List<String> getInitializerTypeNames() {
+		return Collections.emptyList();
+	}
 
-    private static class ResourceBasedApplicationModuleMetadata extends ApplicationModuleMetadata {
+	private static class ResourceBasedApplicationModuleMetadata extends ApplicationModuleMetadata {
 
-        private final DocumentContext document;
+		private final DocumentContext document;
 
-        public ResourceBasedApplicationModuleMetadata(Resource metadata) {
+		public ResourceBasedApplicationModuleMetadata(Resource metadata) {
 
-            var description = metadata.getDescription();
+			var description = metadata.getDescription();
 
-            Assert.isTrue(metadata.exists(), () -> "Resource %s does not exist!".formatted(description));
+			Assert.isTrue(metadata.exists(), () -> "Resource %s does not exist!".formatted(description));
 
-            LOGGER.debug("Using application module metadata located in {}.", description);
+			LOGGER.debug("Using application module metadata located in {}.", description);
 
-            try (var inputStream = metadata.getInputStream()) {
-                this.document = JsonPath.parse(inputStream);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
+			try (var inputStream = metadata.getInputStream()) {
+				this.document = JsonPath.parse(inputStream);
+			} catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
+		}
 
-        /*
-         * (non-Javadoc)
-         * @see org.springframework.modulith.runtime.autoconfigure.ApplicationModuleMetadata#isPresent()
-         */
-        @Override
-        public boolean isPresent() {
-            return true;
-        }
+		/*
+		 * (non-Javadoc)
+		 * @see org.springframework.modulith.runtime.autoconfigure.ApplicationModuleMetadata#isPresent()
+		 */
+		@Override
+		public boolean isPresent() {
+			return true;
+		}
 
-        /*
-         * (non-Javadoc)
-         * @see org.springframework.modulith.runtime.autoconfigure.ApplicationModuleMetadata#getIdentifiers()
-         */
-        @Override
-        public List<ApplicationModuleIdentifier> getIdentifiers() {
+		/*
+		 * (non-Javadoc)
+		 * @see org.springframework.modulith.runtime.autoconfigure.ApplicationModuleMetadata#getIdentifiers()
+		 */
+		@Override
+		public List<ApplicationModuleIdentifier> getIdentifiers() {
 
-            return document.<Collection<String>>read("$.keys()").stream()
-                    .map(ApplicationModuleIdentifier::of)
-                    .toList();
-        }
+			return document.<Collection<String>> read("$.keys()").stream().map(ApplicationModuleIdentifier::of).toList();
+		}
 
-        /*
-         * (non-Javadoc)
-         * @see org.springframework.modulith.runtime.autoconfigure.ApplicationModuleMetadata#getTopLevelIdentifiers()
-         */
-        @Override
-        public List<ApplicationModuleIdentifier> getTopLevelIdentifiers() {
+		/*
+		 * (non-Javadoc)
+		 * @see org.springframework.modulith.runtime.autoconfigure.ApplicationModuleMetadata#getTopLevelIdentifiers()
+		 */
+		@Override
+		public List<ApplicationModuleIdentifier> getTopLevelIdentifiers() {
 
+			var modules = document.<Map<String, Map<String, Object>>> read("$");
+			return modules.entrySet().stream().filter(module -> !module.getValue().containsKey("parent"))
+					.map(Map.Entry::getKey).map(ApplicationModuleIdentifier::of).toList();
+		}
 
-            var modules = document.<Map<String, Map<String,Object>>>read("$");
-            return  modules
-                    .entrySet()
-                    .stream()
-                    .filter(module -> !module.getValue().containsKey("parent"))
-                    .map(Map.Entry::getKey)
-                    .map(ApplicationModuleIdentifier::of)
-                    .toList();
-        }
-
-        /*
-         * (non-Javadoc)
-         * @see org.springframework.modulith.runtime.autoconfigure.ApplicationModuleMetadata#getInitializerTypeNames()
-         */
-        @Override
-        public List<String> getInitializerTypeNames() {
-            return document.<List<String>>read("$..initializers[*]");
-        }
-    }
+		/*
+		 * (non-Javadoc)
+		 * @see org.springframework.modulith.runtime.autoconfigure.ApplicationModuleMetadata#getInitializerTypeNames()
+		 */
+		@Override
+		public List<String> getInitializerTypeNames() {
+			return document.<List<String>> read("$..initializers[*]");
+		}
+	}
 }

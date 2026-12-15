@@ -163,7 +163,3 @@ To further customize migration execution, register a bean of type `org.springfra
 Custom filters are combined with the configured strategy and module exclusions.
 
 See xref:appendix.adoc#configuration-properties[Configuration Properties] for details.
-
-By default, Spring Modulith will execute migrations of all modules, that contain migration files.
-During test execution, only migrations of modules involved in the test run are executed.
-To further customize the migration execution register a bean of type `org.springframework.modulith.runtime.flyway.MigrationFilter`.

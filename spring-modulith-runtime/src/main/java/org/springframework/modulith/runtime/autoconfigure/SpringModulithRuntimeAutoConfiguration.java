@@ -260,9 +260,11 @@ class SpringModulithRuntimeAutoConfiguration {
                     .stream()
                     .map(ApplicationModuleIdentifier::of)
                     .collect(Collectors.toUnmodifiableSet());
-			var defaultFilter = new ActiveModules(factory).and(new HasMigrationFiles(resolver))
+            var defaultFilter = new ActiveModules(factory)
                     .and(MigrationFilter.excludeModules(excludedModules))
-                    .and(MigrationFilter.forStrategy(properties.getFlywayStrategy(),topLevelIdentifiers));
+                    .and(MigrationFilter.forStrategy(
+                            properties.getFlywayStrategy(), topLevelIdentifiers))
+                    .and(new HasMigrationFiles(resolver));
 
 			var filter = filters.stream().reduce(defaultFilter, MigrationFilter::and);
 
