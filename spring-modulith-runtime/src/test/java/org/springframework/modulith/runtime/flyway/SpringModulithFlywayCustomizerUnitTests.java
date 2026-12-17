@@ -23,6 +23,7 @@ import lombok.ToString;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.assertj.core.api.InstanceOfAssertFactories;
@@ -43,15 +44,14 @@ import org.springframework.modulith.runtime.flyway.SpringModulithFlywayMigration
  *
  * @author Oliver Drotbohm
  * @author Martin Ahrer
+ * @author Anghel Cosmin
  */
 class SpringModulithFlywayCustomizerUnitTests {
 
 	@TestFactory // GH-1067
 	Stream<DynamicTest> augmentsLocationWithApplicationModuleIdentifier() {
 
-		var expected = List.of(
-				List.of("classpath:db/migration/first"),
-				List.of("classpath:db/migration/second"));
+		var expected = List.of(List.of("classpath:db/migration/first"), List.of("classpath:db/migration/second"));
 
 		var twoIdentifiers = List.of("first", "second");
 		var singleIdentifier = List.of("identifier");
@@ -63,8 +63,7 @@ class SpringModulithFlywayCustomizerUnitTests {
 		var mixedLocation = List.of("classpath:db/foo", "classpath:db/migration/**");
 
 		var first = new Fixture(twoIdentifiers, noLocation, expected);
-		var second = new Fixture(singleIdentifier, wildcardLocation,
-				List.of(List.of("classpath:db/migration/**")));
+		var second = new Fixture(singleIdentifier, wildcardLocation, List.of(List.of("classpath:db/migration/**")));
 		var third = new Fixture(singleIdentifier, multipleLocations,
 				List.of(List.of("classpath:db/first/identifier", "classpath:db/second/identifier")));
 		var fourth = new Fixture(singleIdentifier, mixedLocation,
@@ -78,26 +77,75 @@ class SpringModulithFlywayCustomizerUnitTests {
 	@Test // GH-1684
 	void dropModulesWithoutMigrations() {
 
-		var identifiers = ApplicationModuleIdentifiers.of(List.of(
-				ApplicationModuleIdentifier.of("present"),
-				ApplicationModuleIdentifier.of("absent")));
+		var identifiers = ApplicationModuleIdentifiers
+				.of(List.of(ApplicationModuleIdentifier.of("present"), ApplicationModuleIdentifier.of("absent")));
 
 		var filter = new HasMigrationFiles(new PathMatchingResourcePatternResolver());
 
-		var result = new SpringModulithFlywayCustomizer(Flyway.configure().load(), filter)
-				.augment(identifiers)
-				.toList();
+		var result = new SpringModulithFlywayCustomizer(Flyway.configure().load(), filter).augment(identifiers).toList();
 
-		assertThat(result)
-				.hasSize(2)
-				.satisfies(it -> {
-					assertThat(it.get(0).getConfiguration().getLocations())
-							.extracting(Location::toString)
-							.containsExactly("classpath:db/migration/__root");
-					assertThat(it.get(1).getConfiguration().getLocations())
-							.extracting(Location::toString)
-							.containsExactly("classpath:db/migration/present");
-				});
+		assertThat(result).hasSize(2).satisfies(it -> {
+			assertThat(it.get(0).getConfiguration().getLocations()).extracting(Location::toString)
+					.containsExactly("classpath:db/migration/__root");
+			assertThat(it.get(1).getConfiguration().getLocations()).extracting(Location::toString)
+					.containsExactly("classpath:db/migration/present");
+		});
+	}
+
+	@Test // GH-1545
+	void onlyAugmentsTopLevelModules() {
+
+		var orders = ApplicationModuleIdentifier.of("orders");
+		var payments = ApplicationModuleIdentifier.of("orders.payments");
+		var students = ApplicationModuleIdentifier.of("students");
+
+		var identifiers = ApplicationModuleIdentifiers.of(List.of(orders, payments, students));
+
+		var filter = MigrationFilter.forStrategy(FlywayStrategy.TOP_LEVEL, () -> Set.of(orders, students));
+
+		var result = new SpringModulithFlywayCustomizer(Flyway.configure().load(), filter).augment(identifiers).toList();
+
+		assertThat(result).hasSize(3).flatExtracting(it -> List.of(it.getConfiguration().getLocations()))
+				.extracting(Location::toString).containsExactlyInAnyOrder("classpath:db/migration/__root",
+						"classpath:db/migration/orders", "classpath:db/migration/students");
+	}
+
+	@Test // GH-1545
+	void excludesConfiguredModulesFromMigrations() {
+
+		var orders = ApplicationModuleIdentifier.of("orders");
+		var students = ApplicationModuleIdentifier.of("students");
+		var email = ApplicationModuleIdentifier.of("email");
+
+		var identifiers = ApplicationModuleIdentifiers.of(List.of(orders, students, email));
+
+		var filter = MigrationFilter.excludeModules(Set.of(email));
+
+		var result = new SpringModulithFlywayCustomizer(Flyway.configure().load(), filter).augment(identifiers).toList();
+
+		assertThat(result).hasSize(3).flatExtracting(it -> List.of(it.getConfiguration().getLocations()))
+				.extracting(Location::toString).containsExactlyInAnyOrder("classpath:db/migration/__root",
+						"classpath:db/migration/orders", "classpath:db/migration/students");
+	}
+
+	@Test // GH-1545
+	void combinesTopLevelStrategyWithModuleExclusions() {
+
+		var orders = ApplicationModuleIdentifier.of("orders");
+		var payments = ApplicationModuleIdentifier.of("orders.payments");
+		var students = ApplicationModuleIdentifier.of("students");
+		var email = ApplicationModuleIdentifier.of("email");
+
+		var identifiers = ApplicationModuleIdentifiers.of(List.of(orders, payments, students, email));
+
+		var filter = MigrationFilter.forStrategy(FlywayStrategy.TOP_LEVEL, () -> Set.of(orders, students, email))
+				.and(MigrationFilter.excludeModules(Set.of(email)));
+
+		var result = new SpringModulithFlywayCustomizer(Flyway.configure().load(), filter).augment(identifiers).toList();
+
+		assertThat(result).hasSize(3).flatExtracting(it -> List.of(it.getConfiguration().getLocations()))
+				.extracting(Location::toString).containsExactlyInAnyOrder("classpath:db/migration/__root",
+						"classpath:db/migration/orders", "classpath:db/migration/students");
 	}
 
 	@Builder
@@ -122,39 +170,30 @@ class SpringModulithFlywayCustomizerUnitTests {
 				configure = configure.locations(locations.toArray(String[]::new));
 			}
 
-			var result = new SpringModulithFlywayCustomizer(configure.load())
-					.augment(createIdentifiers(identifiers));
+			var result = new SpringModulithFlywayCustomizer(configure.load()).augment(createIdentifiers(identifiers));
 
 			var numberOfFlywayInstances = identifiers.size() + 1;
-			var expectedRootLocations = locations.isEmpty()
-					? List.of("classpath:db/migration/__root")
-					: locations.stream()
-							.map(it -> it.endsWith("*") ? it : it + "/__root")
-							.toList();
+			var expectedRootLocations = locations.isEmpty() ? List.of("classpath:db/migration/__root")
+					: locations.stream().map(it -> it.endsWith("*") ? it : it + "/__root").toList();
 
-			assertThat(result)
-					.hasSize(numberOfFlywayInstances)
-					.satisfies(it -> {
+			assertThat(result).hasSize(numberOfFlywayInstances).satisfies(it -> {
 
-						// Keeps original migration first
+				// Keeps original migration first
 
-						assertThat(it).element(0)
-								.extracting(Flyway::getConfiguration)
-								.extracting(Configuration::getLocations, as(InstanceOfAssertFactories.ARRAY))
-								.extracting(Object::toString)
-								.containsAll(expectedRootLocations);
+				assertThat(it).element(0).extracting(Flyway::getConfiguration)
+						.extracting(Configuration::getLocations, as(InstanceOfAssertFactories.ARRAY)).extracting(Object::toString)
+						.containsAll(expectedRootLocations);
 
-						// Has added expected additional migrations
+				// Has added expected additional migrations
 
-						for (int i = 0; i < expected.size(); i++) {
+				for (int i = 0; i < expected.size(); i++) {
 
-							var customized = it.get(i + 1);
+					var customized = it.get(i + 1);
 
-							assertThat(customized.getConfiguration().getLocations())
-									.extracting(Location::toString)
-									.containsAll(expected.get(i));
-						}
-					});
+					assertThat(customized.getConfiguration().getLocations()).extracting(Location::toString)
+							.containsAll(expected.get(i));
+				}
+			});
 		}
 
 		private static ApplicationModuleIdentifiers createIdentifiers(List<String> identifiers) {

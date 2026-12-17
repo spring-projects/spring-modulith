@@ -20,13 +20,13 @@ import java.io.UncheckedIOException;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 import org.springframework.modulith.core.ApplicationModuleIdentifier;
 import org.springframework.util.Assert;
-
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
 
@@ -35,8 +35,9 @@ import com.jayway.jsonpath.JsonPath;
  * {@value org.springframework.modulith.core.util.ApplicationModulesExporter#DEFAULT_LOCATION}).
  *
  * @author Oliver Drotbohm
- * @since 1.4
+ * @author Anghel Cosmin
  * @see org.springframework.modulith.core.util.ApplicationModulesExporter#DEFAULT_LOCATION
+ * @since 1.4
  */
 class ApplicationModuleMetadata {
 
@@ -75,6 +76,16 @@ class ApplicationModuleMetadata {
 	 * @return will never be {@literal null}.
 	 */
 	public List<ApplicationModuleIdentifier> getIdentifiers() {
+		return Collections.emptyList();
+	}
+
+	/**
+	 * Returns the {@link ApplicationModuleIdentifier}s of all top-level application modules, i.e. modules without a
+	 * parent.
+	 *
+	 * @return will never be {@literal null}.
+	 */
+	public List<ApplicationModuleIdentifier> getTopLevelIdentifiers() {
 		return Collections.emptyList();
 	}
 
@@ -122,9 +133,19 @@ class ApplicationModuleMetadata {
 		@Override
 		public List<ApplicationModuleIdentifier> getIdentifiers() {
 
-			return document.<Collection<String>> read("$.keys()").stream()
-					.map(ApplicationModuleIdentifier::of)
-					.toList();
+			return document.<Collection<String>> read("$.keys()").stream().map(ApplicationModuleIdentifier::of).toList();
+		}
+
+		/*
+		 * (non-Javadoc)
+		 * @see org.springframework.modulith.runtime.autoconfigure.ApplicationModuleMetadata#getTopLevelIdentifiers()
+		 */
+		@Override
+		public List<ApplicationModuleIdentifier> getTopLevelIdentifiers() {
+
+			var modules = document.<Map<String, Map<String, Object>>> read("$");
+			return modules.entrySet().stream().filter(module -> !module.getValue().containsKey("parent"))
+					.map(Map.Entry::getKey).map(ApplicationModuleIdentifier::of).toList();
 		}
 
 		/*

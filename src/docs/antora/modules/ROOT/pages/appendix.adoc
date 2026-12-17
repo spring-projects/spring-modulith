@@ -180,6 +180,15 @@ If enabled, the Flyway instance configured with the application will be augmente
 This allows test executions to only apply the migrations needed for the actual test run.
 See xref:runtime.adoc#module-aware-flyway-migrations[this section] for details.
 
+|`spring.modulith.runtime.flyway-strategy`
+|`all`
+|Configures which application modules are eligible for module-specific Flyway migrations.
+Supported values are `all` and `top-level`.
+
+|`spring.modulith.runtime.flyway-skip`
+|Empty
+|The identifiers of application modules to exclude from module-specific Flyway migrations.
+
 |`spring.modulith.runtime.verification-enabled`
 |`false`
 |Whether to verify the application module arrangement during application startup. Requires the `spring-modulith-runtime` artifact on the classpath. For more information, see xref:runtime.adoc#setup[the section on Spring Modulith's runtime support] for details.

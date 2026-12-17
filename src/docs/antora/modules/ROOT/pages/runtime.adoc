@@ -128,6 +128,40 @@ By selecting which folder to place the migration files in, you can differentiate
 [[module-aware-flyway-migrations.custom-filter]]
 === Filtering migrations
 
-By default, Spring Modulith will execute migrations of all modules, that contain migration files.
+By default, Spring Modulith will execute migrations of all modules that contain migration files.
 During test execution, only migrations of modules involved in the test run are executed.
-To further customize the migration execution register a bean of type `org.springframework.modulith.runtime.flyway.MigrationFilter`.
+
+The set of application modules eligible for migration can be customized using the `spring.modulith.runtime.flyway-strategy` configuration property.
+
+The following strategies are supported:
+
+* `all` (default) — includes all application modules, including nested ones.
+* `top-level` — includes only application modules without a parent.
+
+Individual application modules can be excluded from migration execution using the `spring.modulith.runtime.flyway-skip` configuration property.
+
+Both configuration properties can be combined as follows:
+
+[source,yaml]
+----
+spring:
+  modulith:
+    runtime:
+      flyway-enabled: true
+      flyway-strategy: top-level
+      flyway-skip:
+        - email
+        - notifications
+----
+
+The strategy and module exclusions control the creation of module-specific Flyway configurations.
+They do not change Flyway's recursive scanning of migration locations.
+With this configuration, only top-level application modules are eligible for migration, excluding the modules identified by `email` and `notifications`.
+
+The `top-level` strategy does not exclude root migrations.
+All existing migration filters remain applicable.
+
+To further customize migration execution, register a bean of type `org.springframework.modulith.runtime.flyway.MigrationFilter`.
+Custom filters are combined with the configured strategy and module exclusions.
+
+See xref:appendix.adoc#configuration-properties[Configuration Properties] for details.
