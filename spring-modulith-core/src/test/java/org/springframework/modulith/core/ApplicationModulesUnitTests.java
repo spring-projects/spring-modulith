@@ -17,12 +17,17 @@ package org.springframework.modulith.core;
 
 import static org.assertj.core.api.Assertions.*;
 
+import example.ni.RootType;
+import example.ni.nested.b.InNestedB;
+import example.ni.nested.b.first.InNestedBFirst;
+
 import org.junit.jupiter.api.Test;
 
 /**
  * Unit tests for {@link ApplicationModules}.
  *
  * @author Oliver Drotbohm
+ * @author Gabriel Hall
  */
 class ApplicationModulesUnitTests {
 
@@ -88,5 +93,32 @@ class ApplicationModulesUnitTests {
 		assertThat(modules.getModuleByName("ni")).hasValueSatisfying(it -> {
 			assertThat(it.contains("RootType")).isTrue();
 		});
+	}
+
+	@Test // GH-2052
+	void looksUpTypesInInnermostModuleOnly() {
+
+		var ni = modules.getModuleByName("ni").orElseThrow();
+		var nested = modules.getModuleByName("ni.nested").orElseThrow();
+		var inner = modules.getModuleByName("ni.nested.b.first").orElseThrow();
+		var innerType = inner.getClasses().getRequiredClass(InNestedBFirst.class);
+
+		assertThat(innerType.isEquivalentTo(InNestedBFirst.class)).isTrue();
+		assertThatIllegalArgumentException()
+				.isThrownBy(() -> nested.getClasses().getRequiredClass(InNestedBFirst.class))
+				.withMessage("No JavaClass found for type %s!", InNestedBFirst.class);
+
+		assertThat(modules.getModuleByType(innerType)).hasValue(inner);
+		assertThat(modules.getModuleByType(InNestedBFirst.class)).hasValue(inner);
+		assertThat(modules.getModuleByType(InNestedBFirst.class.getName())).hasValue(inner);
+		assertThat(nested.contains(innerType)).isFalse();
+		assertThat(ni.contains(InNestedBFirst.class)).isFalse();
+
+		assertThat(modules.getModuleByType(InNestedB.class)).hasValue(nested);
+		assertThat(modules.getModuleByType(RootType.class)).hasValue(ni);
+
+		assertThat(modules.contains(ApplicationModules.class)).isFalse();
+		assertThat(modules.getModuleByType(ApplicationModules.class)).isEmpty();
+		assertThat(modules.getModuleByType(ApplicationModules.class.getName())).isEmpty();
 	}
 }
