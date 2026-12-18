@@ -21,9 +21,12 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collector;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -32,24 +35,26 @@ import java.util.stream.StreamSupport;
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
+import org.springframework.util.function.SingletonSupplier;
 
 import com.tngtech.archunit.base.DescribedIterable;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaModifier;
-import com.tngtech.archunit.core.domain.properties.HasName;
 
 /**
  * First-class value for a set of {@link JavaClass} instances.
  *
  * @author Oliver Drotbohm
+ * @author Gabriel Hall
  */
 class Classes implements DescribedIterable<JavaClass> {
 
 	public static Classes NONE = Classes.of(Collections.emptyList());
 
 	private final List<JavaClass> classes;
+	private final Supplier<Map<String, JavaClass>> byName;
 
 	/**
 	 * Creates a new {@link Classes} for the given {@link JavaClass}es.
@@ -63,6 +68,9 @@ class Classes implements DescribedIterable<JavaClass> {
 		this.classes = classes.stream() //
 				.sorted(Comparator.comparing(JavaClass::getName)) //
 				.toList();
+
+		this.byName = SingletonSupplier.of(() -> this.classes.stream() //
+				.collect(Collectors.toMap(JavaClass::getName, Function.identity(), (first, second) -> first)));
 	}
 
 	/**
@@ -174,24 +182,26 @@ class Classes implements DescribedIterable<JavaClass> {
 	}
 
 	boolean contains(JavaClass type) {
-		return classes.contains(type);
+		return byName.get().get(type.getName()) == type;
 	}
 
 	boolean contains(Class<?> type) {
-		return classes.stream().anyMatch(it -> it.isEquivalentTo(type));
+		return byName.get().containsKey(type.getName());
 	}
 
 	boolean contains(String className) {
-		return !that(HasName.Predicates.name(className)).isEmpty();
+		return byName.get().containsKey(className);
 	}
 
 	JavaClass getRequiredClass(Class<?> type) {
 
-		return classes.stream() //
-				.filter(it -> it.isEquivalentTo(type)) //
-				.findFirst() //
-				.orElseThrow(
-						() -> new IllegalArgumentException(String.format("No JavaClass found for type %s!", type)));
+		var result = byName.get().get(type.getName());
+
+		if (result == null) {
+			throw new IllegalArgumentException(String.format("No JavaClass found for type %s!", type));
+		}
+
+		return result;
 	}
 
 	/*
