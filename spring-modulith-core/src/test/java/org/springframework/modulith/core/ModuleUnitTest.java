@@ -16,6 +16,7 @@
 package org.springframework.modulith.core;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 import reproducers.gh1924.order.OrderId;
 import reproducers.gh1924.order.events.OrderShipped;
@@ -127,6 +128,22 @@ class ModuleUnitTest {
 					.extracting(ApplicationModule::getIdentifier)
 					.contains(it.getIdentifier());
 		});
+	}
+
+	@Test // GH-2047
+	void resolvesSharedBootstrapDependenciesOnlyOnce() {
+
+		var modules = spy(TestUtils.of("reproducers.gh2047"));
+		var root = modules.getModuleByName("root").orElseThrow();
+		var middle = modules.getModuleByName("middle").orElseThrow();
+		var shared = modules.getModuleByName("shared").orElseThrow();
+		var leaf = modules.getModuleByName("leaf").orElseThrow();
+
+		assertThat(root.getBootstrapDependencies(modules, DependencyDepth.ALL))
+				.containsExactlyInAnyOrder(middle, shared, leaf);
+
+		// Only the shared module depends on the leaf.
+		verify(modules).getModuleByType(leaf.getClasses().getRequiredClass(reproducers.gh2047.leaf.Leaf.class));
 	}
 
 	@Test // GH-1927

@@ -709,9 +709,21 @@ public class ApplicationModule implements Comparable<ApplicationModule> {
 
 	private Stream<ApplicationModule> getAllBootstrapDependencies(ApplicationModules modules) {
 
-		return getDirectModuleBootstrapDependencies(modules) //
-				.flatMap(it -> Stream.concat(Stream.of(it), it.streamBootstrapDependencies(modules, DependencyDepth.ALL))) //
-				.distinct();
+		var visited = new LinkedHashSet<ApplicationModule>();
+		visited.add(this);
+		collectBootstrapDependencies(modules, visited);
+		visited.remove(this);
+
+		return visited.stream();
+	}
+
+	private void collectBootstrapDependencies(ApplicationModules modules, Set<ApplicationModule> visited) {
+
+		getDirectModuleBootstrapDependencies(modules).forEach(dependency -> {
+			if (visited.add(dependency)) {
+				dependency.collectBootstrapDependencies(modules, visited);
+			}
+		});
 	}
 
 	private Stream<ApplicationModule> getDirectModuleBootstrapDependencies(ApplicationModules modules) {
